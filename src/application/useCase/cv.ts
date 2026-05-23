@@ -2,7 +2,7 @@ import { ParsedCV } from '@/domain/entities/CV'
 import { SupabaseCVRepository } from '@/infrastructure/repositories/SupabaseCVRepository'
 
 const cvRepo = new SupabaseCVRepository()
-const DEFAULT_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']
+const DEFAULT_GEMINI_MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash']
 
 function normalizeWhitespace(value: string) {
   return value.replace(/\s+/g, ' ').trim()

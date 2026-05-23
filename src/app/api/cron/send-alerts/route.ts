@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDueJobAlertsUseCase, markJobAlertSentUseCase } from '@/application/useCase/jobAlert'
-import { searchJobsForCVUseCase } from '@/application/useCase/job'
+import { getJobAlertMatches } from '@/application/useCase/jobAlertDelivery'
 import { CV } from '@/domain/entities/CV'
 import { sendJobAlertEmail } from '@/infrastructure/services/jobAlertEmail'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -61,29 +61,10 @@ async function handleAlertRun(req: NextRequest) {
       continue
     }
 
-    const matches = await searchJobsForCVUseCase(
-      {
-        jobTitle: alert.jobTitle,
-        location: alert.location,
-        isRemote: alert.isRemote,
-      },
-      cv
-    )
-
-    const freshMatches = matches
-      .filter((match) => match.matchScore >= alert.minMatchScore)
-      .filter((match) => {
-        if (!alert.lastSentAt) return true
-
-        const postedAt = new Date(match.job.postedDate)
-        const lastSentAt = new Date(alert.lastSentAt)
-        if (Number.isNaN(postedAt.getTime()) || Number.isNaN(lastSentAt.getTime())) {
-          return true
-        }
-
-        return postedAt.getTime() > lastSentAt.getTime()
-      })
-      .slice(0, 5)
+    const freshMatches = await getJobAlertMatches(alert, cv, {
+      onlyFresh: true,
+      limit: 5,
+    })
 
     if (freshMatches.length === 0) {
       report.push({ alertId: alert.id, status: 'skipped', reason: 'No fresh matches' })

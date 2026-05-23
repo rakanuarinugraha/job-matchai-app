@@ -29,6 +29,7 @@ export default function JobAlertsSection({
 }) {
   const [alerts, setAlerts] = useState(initialAlerts)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [sendingId, setSendingId] = useState<string | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [form, setForm] = useState({
     jobTitle: '',
@@ -108,6 +109,34 @@ export default function JobAlertsSection({
     router.refresh()
   }
 
+  async function sendAlertNow(alertId: string) {
+    setSendingId(alertId)
+    setStatusMessage(null)
+
+    try {
+      const res = await fetch(`/api/job-alerts/${alertId}/send`, {
+        method: 'POST',
+      })
+      const data = await res.json()
+
+      if (!res.ok) {
+        setStatusMessage(data.error || 'Gagal mengirim alert secara manual')
+        return
+      }
+
+      if (data.alert) {
+        setAlerts((current) => current.map((alert) => (alert.id === alertId ? data.alert : alert)))
+      }
+
+      setStatusMessage(data.message || 'Alert berhasil dikirim.')
+      router.refresh()
+    } catch {
+      setStatusMessage('Terjadi masalah saat mengirim alert manual')
+    } finally {
+      setSendingId(null)
+    }
+  }
+
   if (alerts.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-sm text-slate-600">
@@ -182,7 +211,7 @@ export default function JobAlertsSection({
                 />
                 Include remote jobs
               </label>
-              <div className="md:col-span-2 flex gap-2">
+              <div className="flex gap-2 md:col-span-2">
                 <button
                   onClick={saveEdit}
                   className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
@@ -226,6 +255,13 @@ export default function JobAlertsSection({
                   className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Edit
+                </button>
+                <button
+                  onClick={() => sendAlertNow(alert.id)}
+                  disabled={sendingId === alert.id}
+                  className="rounded-xl border border-blue-200 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {sendingId === alert.id ? 'Mengirim...' : 'Send Now'}
                 </button>
                 <button
                   onClick={() => toggleActive(alert)}

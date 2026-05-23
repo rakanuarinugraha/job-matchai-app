@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { handleLogin } from '../auth-action'
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string, next?: string }> }) {
+  const { error, next } = await searchParams
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg space-y-6">
@@ -16,6 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
         )}
         <form action={handleLogin} className="space-y-4">
+          <input type="hidden" name="next" value={next || '/dashboard'} />
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">Email</label>
             <input name="email" type="email" required placeholder="nama@email.com"

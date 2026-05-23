@@ -7,9 +7,20 @@ type SendJobAlertEmailInput = {
   recipientName?: string
 }
 
-function renderEmailHtml({ alert, jobs, recipientName }: SendJobAlertEmailInput) {
+function buildJobsUrl(alert: JobAlert) {
   const appUrl = process.env.APP_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+  const query = new URLSearchParams({
+    jobTitle: alert.jobTitle,
+    location: alert.location,
+    isRemote: alert.isRemote ? 'true' : 'false',
+  })
+
+  return `${appUrl}/job-search?${query.toString()}`
+}
+
+function renderEmailHtml({ alert, jobs, recipientName }: SendJobAlertEmailInput) {
   const greeting = recipientName?.trim() ? `Hi ${recipientName},` : 'Hi,'
+  const jobsUrl = buildJobsUrl(alert)
   const jobsHtml = jobs
     .map((result) => {
       const scoreColor = result.matchScore >= 80 ? '#047857' : result.matchScore >= 60 ? '#b45309' : '#be123c'
@@ -44,11 +55,11 @@ function renderEmailHtml({ alert, jobs, recipientName }: SendJobAlertEmailInput)
           Kami menemukan lowongan baru yang sesuai dengan CV kamu. Berikut top match berdasarkan alert ${alert.frequency}.
         </p>
         ${jobsHtml}
-        <a href="${appUrl}/dashboard" style="display:inline-block;margin-top:12px;padding:12px 18px;border-radius:14px;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;">
+        <a href="${jobsUrl}" style="display:inline-block;margin-top:12px;padding:12px 18px;border-radius:14px;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;">
           View All Jobs in App
         </a>
         <p style="margin:24px 0 0;font-size:12px;line-height:1.6;color:#64748b;">
-          Alert ini dikirim ke ${alert.email}. Untuk berhenti menerima alert, nonaktifkan alert dari dashboard aplikasi.
+          Alert ini dikirim ke ${alert.email}. Untuk berhenti menerima alert, buka dashboard aplikasi dan pause alert kamu.
         </p>
       </div>
     </div>
@@ -68,6 +79,7 @@ export async function sendJobAlertEmail(input: SendJobAlertEmailInput) {
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
+      'User-Agent': 'job-match-ai/1.0',
     },
     body: JSON.stringify({
       from,

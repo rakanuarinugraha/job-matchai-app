@@ -19,6 +19,26 @@ type AdzunaResponse = {
   count?: number
 }
 
+function normalizeText(value: string) {
+  return value.trim().toLowerCase()
+}
+
+function getRoleKeywords(jobTitle: string) {
+  const genericTokens = new Set([
+    'developer', 'engineer', 'specialist', 'manager', 'lead', 'senior', 'junior',
+    'associate', 'staff', 'principal', 'intern', 'remote', 'hybrid', 'onsite',
+  ])
+
+  return normalizeText(jobTitle)
+    .split(/[^a-z0-9+#.]+/)
+    .map((token) => token.trim())
+    .filter((token) => token.length >= 3 && !genericTokens.has(token))
+}
+
+function isRemoteFriendly(job: AdzunaJob) {
+  return /remote|hybrid/i.test(job.location?.display_name || '') || /remote|hybrid/i.test(job.description || '')
+}
+
 export class AdzunaJobRepository implements IJobRepository {
   async searchJobs(params: JobSearchParams): Promise<Job[]> {
     const appId = process.env.ADZUNA_APP_ID
@@ -37,7 +57,7 @@ export class AdzunaJobRepository implements IJobRepository {
     const query = new URLSearchParams()
     query.set('app_id', appId)
     query.set('app_key', appKey)
-    query.set('results_per_page', '10')
+    query.set('results_per_page', '20')
     query.set('what', params.jobTitle)
     query.set('sort_by', 'date')
     query.set('content-type', 'application/json')
@@ -45,10 +65,6 @@ export class AdzunaJobRepository implements IJobRepository {
     const normalizedLocation = params.location?.trim()
     if (normalizedLocation) {
       query.set('where', normalizedLocation)
-    }
-
-    if (params.isRemote) {
-      query.set('what_or', 'remote work from home')
     }
 
     const response = await fetch(
@@ -74,8 +90,26 @@ export class AdzunaJobRepository implements IJobRepository {
 
     const payload = (await response.json()) as AdzunaResponse
     const jobs = payload.results || []
+    const roleKeywords = getRoleKeywords(params.jobTitle)
 
-    return jobs.map((job) => ({
+    const filteredJobs =
+      roleKeywords.length === 0
+        ? jobs
+        : jobs.filter((job) => {
+            const haystack = normalizeText(`${job.title} ${job.description}`)
+            return roleKeywords.some((keyword) => haystack.includes(keyword))
+          })
+
+    const finalJobs = (filteredJobs.length > 0 ? filteredJobs : jobs)
+      .sort((left, right) => {
+        if (!params.isRemote) {
+          return 0
+        }
+
+        return Number(isRemoteFriendly(right)) - Number(isRemoteFriendly(left))
+      })
+
+    return finalJobs.map((job) => ({
       id: job.id,
       title: job.title,
       company: job.company?.display_name || 'Unknown company',
